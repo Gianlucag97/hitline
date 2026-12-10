@@ -7,33 +7,62 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Hitline</title>
 <style>
-  :root { --bg:#15131F; --pink:#FF4FA3; --muted:#8C88A6; --card:#211E30; }
-  * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; background:var(--bg); color:#fff;
+  :root { --bg:#0E0C16; --pink:#FF4FA3; --violet:#8E44D9; --muted:#9A96B4; --card:rgba(255,255,255,.06);
+    --line:rgba(255,255,255,.09); --dec:#FF4FA3; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; color:#fff; background:var(--bg);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-  main { min-height:100%; display:flex; flex-direction:column; align-items:center;
-    justify-content:center; padding:24px; text-align:center; gap:22px; }
-  h1 { margin:0; font-size:34px; letter-spacing:2px; color:var(--pink); }
-  p { margin:0; color:var(--muted); line-height:1.45; max-width:340px; }
-  .big { color:#fff; font-size:20px; font-weight:600; }
-  button { font:inherit; font-size:18px; font-weight:600; border:0; border-radius:999px;
-    padding:16px 28px; min-width:240px; cursor:pointer; color:#fff; background:var(--pink); }
-  button.ghost { background:var(--card); color:#fff; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-  .row button { min-width:120px; }
-  .disc { width:180px; height:180px; border-radius:50%;
-    background:radial-gradient(circle,#15131F 0 14%,var(--pink) 15% 18%,#2b2740 19% 100%);
-    box-shadow:0 0 60px rgba(255,79,163,.35); }
-  .spin { animation:spin 2.4s linear infinite; }
-  .paused { animation-play-state:paused; }
+  body::before { content:""; position:fixed; inset:-20%; z-index:-1;
+    background:radial-gradient(40% 35% at 20% 15%,rgba(255,79,163,.28),transparent 70%),
+               radial-gradient(45% 40% at 85% 85%,rgba(142,68,217,.30),transparent 70%),
+               radial-gradient(30% 30% at 80% 20%,rgba(62,111,242,.18),transparent 70%);
+    animation:drift 18s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform:translate(4%,-3%) rotate(6deg); } }
+  main { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:28px 22px calc(28px + env(safe-area-inset-bottom)); text-align:center; gap:20px; }
+  .logo { font-size:40px; font-weight:900; letter-spacing:6px; margin:0;
+    background:linear-gradient(90deg,#FF4FA3,#B65CFF,#5B8CFF); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tag { font-size:13px; letter-spacing:3px; text-transform:uppercase; color:var(--muted); margin-top:-12px; }
+  p { margin:0; color:var(--muted); line-height:1.5; max-width:330px; font-size:15px; }
+  .big { color:#fff; font-size:21px; font-weight:700; }
+  button { font:inherit; font-size:17px; font-weight:700; border:0; border-radius:999px; padding:16px 28px;
+    min-width:250px; cursor:pointer; color:#fff; background:linear-gradient(135deg,#FF4FA3,#B65CFF);
+    box-shadow:0 10px 30px rgba(255,79,163,.35); transition:transform .12s; }
+  button:active { transform:scale(.96); }
+  button.ghost { background:var(--card); border:1px solid var(--line); box-shadow:none; backdrop-filter:blur(10px); }
+  .row { display:flex; gap:12px; justify-content:center; }
+  .row button { min-width:0; flex:1; max-width:160px; padding:14px 16px; font-size:16px; white-space:nowrap; }
+  .vinyl { position:relative; width:210px; height:210px; border-radius:50%;
+    background:repeating-radial-gradient(circle,#15131F 0 2px,#1d1a2a 3px 4px);
+    box-shadow:0 0 0 6px rgba(255,255,255,.04),0 20px 60px rgba(0,0,0,.6),0 0 80px rgba(255,79,163,.25); }
+  .vinyl::before { content:""; position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(from 30deg,transparent 0 20%,rgba(255,255,255,.10) 25%,transparent 30% 70%,rgba(255,255,255,.08) 75%,transparent 80%); }
+  .vinyl::after { content:""; position:absolute; inset:36%; border-radius:50%;
+    background:radial-gradient(circle,#0E0C16 0 9%,transparent 10%),linear-gradient(135deg,#FF4FA3,#8E44D9); }
+  .spin { animation:spin 2.2s linear infinite; }
+  .paused { animation-play-state:paused !important; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  video { width:100%; max-width:380px; border-radius:18px; background:#000; }
-  .num { font-size:13px; color:var(--muted); }
-  .reveal { background:var(--card); border-radius:18px; padding:18px 22px; min-width:260px; }
-  .reveal .y { font-size:44px; font-weight:800; }
+  .eq { display:flex; gap:5px; align-items:flex-end; height:28px; }
+  .eq i { width:5px; border-radius:3px; background:linear-gradient(#FF4FA3,#B65CFF); animation:eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2){animation-delay:-.4s} .eq i:nth-child(3){animation-delay:-.7s} .eq i:nth-child(4){animation-delay:-.2s} .eq i:nth-child(5){animation-delay:-.55s}
+  @keyframes eq { 0%,100%{height:6px} 50%{height:28px} }
+  .eq.paused i { animation-play-state:paused; }
+  video { width:100%; max-width:360px; aspect-ratio:1; object-fit:cover; border-radius:24px; background:#000;
+    border:2px solid rgba(255,79,163,.6); box-shadow:0 0 40px rgba(255,79,163,.3); }
+  .num { font-size:12px; letter-spacing:2px; color:var(--muted); }
+  .reveal { width:100%; max-width:320px; border-radius:24px; overflow:hidden; background:var(--dec);
+    box-shadow:0 20px 50px rgba(0,0,0,.5); animation:pop .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform:scale(.8) rotateY(70deg); opacity:0; } }
+  .reveal img { display:block; width:100%; aspect-ratio:1; object-fit:cover; background:rgba(0,0,0,.25); }
+  .reveal .info { padding:14px 18px 18px; }
+  .reveal .a { font-weight:700; font-size:17px; }
+  .reveal .y { font-size:54px; font-weight:900; line-height:1.05; margin:2px 0; }
+  .reveal .t { font-style:italic; font-size:16px; opacity:.95; }
+  .reveal .sp { display:inline-block; margin-top:10px; font-size:12px; color:#fff; opacity:.85; text-decoration:none;
+    border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:5px 12px; }
   .hidden { display:none !important; }
   table { border-collapse:collapse; font-size:13px; text-align:left; width:100%; max-width:720px; }
-  td,th { padding:6px 8px; border-bottom:1px solid #2b2740; vertical-align:top; }
+  td,th { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   .ok { color:#2BB673; } .bad { color:#E8505B; }
 </style>
 </head>
@@ -45,6 +74,7 @@
 const CLIENT_ID = "c2aaf32317314dc28660d80e9a1977e4";
 const REDIRECT = location.origin + location.pathname;
 const SCOPES = "user-read-playback-state user-modify-playback-state";
+const PAL = {1950:"#F2B705",1960:"#F28705",1970:"#E8505B",1980:"#E0368C",1990:"#8E44D9",2000:"#3E6FF2",2010:"#14A8B8",2020:"#2BB673"};
 const $app = document.getElementById("app");
 const byNum = Object.fromEntries(SONGS.map(s => [s.c, s]));
 
@@ -102,9 +132,9 @@ const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
   .replace(/\(.*?\)|\[.*?\]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 const BAD = /\b(live|karaoke|instrumental|cover|remix|rerecorded|re recorded|acoustic|demo|sped up|slowed|version)\b/;
 async function resolve(song){
-  if(song.id) return song.id;
+  if(song.id) return { id:song.id };
   const cache = store.get("ids") || {};
-  if(cache[song.c]) return cache[song.c];
+  if(cache[song.c]) return typeof cache[song.c]==="string" ? { id:cache[song.c] } : cache[song.c];
   const mainArtist = song.a.split(/ feat\. | & /)[0];
   const queries = [`track:"${song.t.replace(/"/g,"")}" artist:"${mainArtist}"`, `${mainArtist} ${song.t}`];
   let best=null, bestScore=-1;
@@ -125,8 +155,10 @@ async function resolve(song){
     if(bestScore>=90) break;
   }
   if(!best) throw new Error("Canzone non trovata su Spotify");
-  cache[song.c]=best.id; store.set("ids",cache);
-  return best.id;
+  const imgs = best.album?.images || [];
+  const img = (imgs.find(i=>i.width>=250&&i.width<=400) || imgs[0] || {}).url || null;
+  cache[song.c] = { id:best.id, img }; store.set("ids",cache);
+  return cache[song.c];
 }
 
 /* ---------- telefono su cui suonare ---------- */
@@ -138,21 +170,22 @@ async function pickDevice(){
 
 /* ---------- schermate ---------- */
 function screen(html){ $app.innerHTML = html; }
+const head = `<h1 class="logo">HITLINE</h1><div class="tag">indovina l'anno</div>`;
 function home(msg){
-  screen(`<h1>HITLINE</h1>
+  screen(`${head}<div class="vinyl"></div>
     <p class="big">Pronto a giocare</p>
     ${msg?`<p>${msg}</p>`:`<p>Inquadra il QR di una carta con il pulsante qui sotto, oppure con la fotocamera del telefono.</p>`}
     <button id="scan">📷 Scansiona una carta</button>`);
   document.getElementById("scan").onclick = startScanner;
 }
 function needLogin(){
-  screen(`<h1>HITLINE</h1><p class="big">Collega Spotify</p>
+  screen(`${head}<div class="vinyl"></div><p class="big">Collega Spotify</p>
     <p>Serve solo la prima volta. Usa il tuo account Spotify Premium.</p>
     <button id="lg">Accedi con Spotify</button>`);
   document.getElementById("lg").onclick = login;
 }
 function noDevice(num){
-  screen(`<h1>HITLINE</h1><p class="big">Spotify non è pronto</p>
+  screen(`${head}<p class="big">Spotify non è pronto</p>
     <p>Apri l'app Spotify su questo telefono, fai partire una canzone qualsiasi per un secondo, poi torna qui.</p>
     <button id="open">Apri Spotify</button>
     <button class="ghost" id="retry">Riprova</button>`);
@@ -164,15 +197,19 @@ let paused = false;
 async function playCard(num){
   const song = byNum[num];
   if(!song){ home(`La carta n. ${num} non è in questo mazzo.`); return; }
-  screen(`<div class="disc spin"></div><p class="big">Preparo la canzone…</p>`);
+  screen(`<div class="vinyl spin"></div><p class="big">Preparo la canzone…</p>`);
   try{
-    const id = await resolve(song);
+    const r = await resolve(song); const id = r.id;
+    if(!r.img){ try{ const tk = await api("/tracks/"+id); const im = tk.album?.images||[];
+      r.img = (im.find(i=>i.width>=250&&i.width<=400)||im[0]||{}).url||null;
+      const cache = store.get("ids")||{}; cache[song.c]=r; store.set("ids",cache); }catch(e){} }
+    if(r.img){ const pre = new Image(); pre.src = r.img; }
     const dev = await pickDevice();
     if(!dev){ noDevice(num); return; }
     await api(`/me/player/play?device_id=${dev.id}`,{ method:"PUT",
       body:JSON.stringify({ uris:["spotify:track:"+id], position_ms:0 }) });
     paused = false;
-    playing(song);
+    playing(song, r);
   }catch(e){
     if(e.message==="login"){ store.set("pending", num); needLogin(); return; }
     if(e.status===404){ noDevice(num); return; }
@@ -180,26 +217,39 @@ async function playCard(num){
     home("Errore: "+e.message);
   }
 }
-function playing(song){
-  screen(`<div class="disc spin" id="disc"></div>
-    <p class="big">In riproduzione 🎵</p>
-    <p>In che anno è uscita? Mettila nella tua linea del tempo!</p>
+function playing(song, r){
+  const col = PAL[Math.floor(song.y/10)*10] || "#FF4FA3";
+  screen(`<div class="vinyl spin" id="disc"></div>
+    <div class="eq" id="eq"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="big" id="st">In riproduzione</p>
+    <p id="hint">In che anno è uscita? Mettila nella tua linea del tempo!</p>
+    <div class="reveal hidden" id="ans" style="--dec:${col}">
+      ${r?.img?`<img src="${esc(r.img)}" alt="Copertina">`:""}
+      <div class="info"><div class="a">${esc(song.a)}</div><div class="y">${song.y}</div><div class="t">${esc(song.t)}</div>
+      <a class="sp" href="https://open.spotify.com/track/${r?.id||""}">Ascolta su Spotify</a></div>
+    </div>
     <div class="row">
       <button class="ghost" id="pp">⏸ Pausa</button>
-      <button class="ghost" id="rv">Rivela</button>
+      <button class="ghost" id="rv">👁 Rivela</button>
     </div>
-    <div class="reveal hidden" id="ans"><div class="y">${song.y}</div><div>${esc(song.a)}</div><div><i>${esc(song.t)}</i></div></div>
     <button id="scan">📷 Prossima carta</button>
-    <div class="num">Carta n. ${String(song.c).padStart(3,"0")}</div>`);
+    <div class="num">CARTA N. ${String(song.c).padStart(3,"0")}</div>`);
+  const disc = document.getElementById("disc"), ans = document.getElementById("ans");
   document.getElementById("pp").onclick = async () => {
     try{
       await api(paused ? "/me/player/play" : "/me/player/pause",{ method:"PUT" });
       paused = !paused;
       document.getElementById("pp").textContent = paused ? "▶ Riprendi" : "⏸ Pausa";
-      document.getElementById("disc").classList.toggle("paused", paused);
+      document.getElementById("st").textContent = paused ? "In pausa" : "In riproduzione";
+      disc.classList.toggle("paused", paused); document.getElementById("eq").classList.toggle("paused", paused);
     }catch(e){}
   };
-  document.getElementById("rv").onclick = () => document.getElementById("ans").classList.toggle("hidden");
+  document.getElementById("rv").onclick = () => {
+    const show = ans.classList.contains("hidden");
+    ans.classList.toggle("hidden", !show);
+    disc.classList.toggle("hidden", show); document.getElementById("hint").classList.toggle("hidden", show);
+    document.getElementById("rv").textContent = show ? "🙈 Nascondi" : "👁 Rivela";
+  };
   document.getElementById("scan").onclick = startScanner;
 }
 const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -207,7 +257,7 @@ const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':
 /* ---------- scanner QR dentro l'app ---------- */
 let stream=null;
 async function startScanner(){
-  screen(`<p class="big">Inquadra il QR della carta</p>
+  screen(`<h1 class="logo" style="font-size:28px">HITLINE</h1><p class="big">Inquadra il QR della carta</p>
     <video id="v" playsinline muted></video>
     <button class="ghost" id="stop">Annulla</button>`);
   const v = document.getElementById("v");
@@ -242,7 +292,7 @@ async function checkDeck(){
   for(const s of SONGS){
     const tr = document.createElement("tr");
     try{
-      const id = await resolve(s);
+      const id = (await resolve(s)).id;
       const tr2 = await api("/tracks/"+id);
       const ok = norm(tr2.name).includes(norm(s.t)) || norm(s.t).includes(norm(tr2.name));
       tr.innerHTML = `<td>${s.c}</td><td>${esc(s.a)} – ${esc(s.t)} (${s.y})</td>
