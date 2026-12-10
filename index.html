@@ -60,6 +60,17 @@
   .reveal .t { font-style:italic; font-size:16px; opacity:.95; }
   .reveal .sp { display:inline-block; margin-top:10px; font-size:12px; color:#fff; opacity:.85; text-decoration:none;
     border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:5px 12px; }
+  .ctrl { display:flex; align-items:center; justify-content:center; gap:22px; }
+  .pp { width:78px; height:78px; min-width:0; padding:0; border-radius:50%; display:grid; place-items:center;
+    background:linear-gradient(135deg,#FF4FA3,#B65CFF); box-shadow:0 12px 34px rgba(255,79,163,.45), inset 0 0 0 2px rgba(255,255,255,.18); }
+  .pp svg { width:30px; height:30px; fill:#fff; }
+  .pp.is-paused { background:#fff; box-shadow:0 12px 34px rgba(182,92,255,.35); }
+  .pp.is-paused svg { fill:#B65CFF; margin-left:4px; }
+  .rv { width:56px; height:56px; min-width:0; padding:0; border-radius:50%; display:grid; place-items:center;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); box-shadow:none; }
+  .rv svg { width:24px; height:24px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .ctrl-lbl { display:flex; justify-content:center; gap:22px; font-size:12px; letter-spacing:1px; color:var(--muted); margin-top:-10px; }
+  .ctrl-lbl span { width:78px; text-align:center; } .ctrl-lbl span:first-child { width:56px; }
   .hidden { display:none !important; }
   table { border-collapse:collapse; font-size:13px; text-align:left; width:100%; max-width:720px; }
   td,th { padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
@@ -194,6 +205,12 @@ function noDevice(num){
 }
 
 let paused = false; let curDev = null;
+const ICON = {
+  pause: '<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1.6"/><rect x="14" y="4" width="4.5" height="16" rx="1.6"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.8v14.4c0 .9 1 1.4 1.7.9l11-7.2a1.1 1.1 0 0 0 0-1.8l-11-7.2C8 3.4 7 3.9 7 4.8z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>'
+};
 async function playCard(num){
   const song = byNum[num];
   if(!song){ home(`La carta n. ${num} non è in questo mazzo.`); return; }
@@ -211,6 +228,7 @@ async function playCard(num){
       body:JSON.stringify({ uris:["spotify:track:"+id], position_ms:0 }) });
     paused = false;
     playing(song, r);
+    history.replaceState(null,"",REDIRECT);
   }catch(e){
     if(e.message==="login"){ store.set("pending", num); needLogin(); return; }
     if(e.status===404){ noDevice(num); return; }
@@ -229,15 +247,18 @@ function playing(song, r){
       <div class="info"><div class="a">${esc(song.a)}</div><div class="y">${song.y}</div><div class="t">${esc(song.t)}</div>
       ${r?.id?`<a class="sp" href="spotify:track:${r.id}">Apri in Spotify</a>`:""}</div>
     </div>
-    <div class="row">
-      <button class="ghost" id="pp">⏸ Pausa</button>
-      <button class="ghost" id="rv">👁 Rivela</button>
+    <div class="ctrl">
+      <button class="rv" id="rv" aria-label="Rivela"></button>
+      <button class="pp" id="pp" aria-label="Pausa"></button>
+      <span style="width:56px"></span>
     </div>
+    <div class="ctrl-lbl"><span id="rvl">Rivela</span><span id="ppl">Pausa</span><span style="width:56px"></span></div>
     <button id="scan">📷 Prossima carta</button>
     <div class="num">CARTA N. ${String(song.c).padStart(3,"0")}</div>`);
   const disc = document.getElementById("disc"), ans = document.getElementById("ans");
   const setP = (p) => { paused = p;
-    document.getElementById("pp").textContent = p ? "▶ Riprendi" : "⏸ Pausa";
+    const b = document.getElementById("pp"); b.classList.toggle("is-paused", p); b.setAttribute("aria-label", p ? "Riprendi" : "Pausa");
+    b.innerHTML = p ? ICON.play : ICON.pause; document.getElementById("ppl").textContent = p ? "Riprendi" : "Pausa";
     document.getElementById("st").textContent = p ? "In pausa" : "In riproduzione";
     disc.classList.toggle("paused", p); document.getElementById("eq").classList.toggle("paused", p); };
   setP(false);
@@ -252,11 +273,12 @@ function playing(song, r){
       }
     }catch(e){ setP(!want); document.getElementById("hint").textContent = "Spotify non risponde: riprova tra un attimo."; }
   };
+  document.getElementById("rv").innerHTML = ICON.eye;
   document.getElementById("rv").onclick = () => {
     const show = ans.classList.contains("hidden");
     ans.classList.toggle("hidden", !show);
     disc.classList.toggle("hidden", show); document.getElementById("hint").classList.toggle("hidden", show);
-    document.getElementById("rv").textContent = show ? "🙈 Nascondi" : "👁 Rivela";
+    document.getElementById("rv").innerHTML = show ? ICON.eyeOff : ICON.eye; document.getElementById("rvl").textContent = show ? "Nascondi" : "Rivela";
   };
   document.getElementById("scan").onclick = startScanner;
 }
@@ -265,7 +287,7 @@ const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':
 /* ---------- scanner QR dentro l'app ---------- */
 let stream=null;
 async function startScanner(){
-  if(document.getElementById("pp") && !paused){ paused = true; api("/me/player/pause",{ method:"PUT" }).catch(()=>{}); }
+  paused = true; try{ await api("/me/player/pause",{ method:"PUT" }); }catch(e){}
   screen(`<h1 class="logo" style="font-size:28px">HITLINE</h1><p class="big">Inquadra il QR della carta</p>
     <video id="v" playsinline muted></video>
     <button class="ghost" id="stop">Annulla</button>`);
@@ -282,7 +304,7 @@ async function startScanner(){
       c.width = v.videoWidth; c.height = v.videoHeight;
       ctx.drawImage(v,0,0);
       const q = jsQR(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height);
-      if(q){ const n = cardFrom(q.data); if(n){ stopScanner(); history.replaceState(null,"",REDIRECT+"?c="+n); playCard(n); return; } }
+      if(q){ const n = cardFrom(q.data); if(n){ stopScanner(); playCard(n); return; } }
     }
     requestAnimationFrame(tick);
   };
