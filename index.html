@@ -46,7 +46,7 @@
   .eq i { width:5px; border-radius:3px; background:linear-gradient(#FF4FA3,#B65CFF); animation:eq 1s ease-in-out infinite; }
   .eq i:nth-child(2){animation-delay:-.4s} .eq i:nth-child(3){animation-delay:-.7s} .eq i:nth-child(4){animation-delay:-.2s} .eq i:nth-child(5){animation-delay:-.55s}
   @keyframes eq { 0%,100%{height:6px} 50%{height:28px} }
-  .eq.paused i { animation-play-state:paused; }
+  .eq.paused i { animation:none; height:6px; opacity:.5; }
   video { width:100%; max-width:360px; aspect-ratio:1; object-fit:cover; border-radius:24px; background:#000;
     border:2px solid rgba(255,79,163,.6); box-shadow:0 0 40px rgba(255,79,163,.3); }
   .num { font-size:12px; letter-spacing:2px; color:var(--muted); }
@@ -120,7 +120,7 @@ async function api(path, opt={}){
     if(r.status===429){ const w=+(r.headers.get("Retry-After")||2); await new Promise(x=>setTimeout(x,Math.min(w,10)*1000)); continue; }
     if(r.status===204) return null;
     if(r.status===401){ store.del("tok"); throw new Error("login"); }
-    const txt = await r.text(); const j = txt ? JSON.parse(txt) : null;
+    const txt = await r.text(); let j = null; try{ j = txt ? JSON.parse(txt) : null; }catch(e){}
     if(!r.ok){ const e=new Error(j?.error?.reason || j?.error?.message || ("HTTP "+r.status)); e.status=r.status; throw e; }
     return j;
   }
@@ -193,7 +193,7 @@ function noDevice(num){
   document.getElementById("retry").onclick = () => playCard(num);
 }
 
-let paused = false;
+let paused = false; let curDev = null;
 async function playCard(num){
   const song = byNum[num];
   if(!song){ home(`La carta n. ${num} non è in questo mazzo.`); return; }
@@ -206,6 +206,7 @@ async function playCard(num){
     if(r.img){ const pre = new Image(); pre.src = r.img; }
     const dev = await pickDevice();
     if(!dev){ noDevice(num); return; }
+    curDev = dev.id;
     await api(`/me/player/play?device_id=${dev.id}`,{ method:"PUT",
       body:JSON.stringify({ uris:["spotify:track:"+id], position_ms:0 }) });
     paused = false;
@@ -235,14 +236,21 @@ function playing(song, r){
     <button id="scan">📷 Prossima carta</button>
     <div class="num">CARTA N. ${String(song.c).padStart(3,"0")}</div>`);
   const disc = document.getElementById("disc"), ans = document.getElementById("ans");
+  const setP = (p) => { paused = p;
+    document.getElementById("pp").textContent = p ? "▶ Riprendi" : "⏸ Pausa";
+    document.getElementById("st").textContent = p ? "In pausa" : "In riproduzione";
+    disc.classList.toggle("paused", p); document.getElementById("eq").classList.toggle("paused", p); };
+  setP(false);
   document.getElementById("pp").onclick = async () => {
+    const want = !paused; setP(want);
     try{
-      await api(paused ? "/me/player/play" : "/me/player/pause",{ method:"PUT" });
-      paused = !paused;
-      document.getElementById("pp").textContent = paused ? "▶ Riprendi" : "⏸ Pausa";
-      document.getElementById("st").textContent = paused ? "In pausa" : "In riproduzione";
-      disc.classList.toggle("paused", paused); document.getElementById("eq").classList.toggle("paused", paused);
-    }catch(e){}
+      if(want) await api("/me/player/pause",{ method:"PUT" });
+      else {
+        try{ await api("/me/player/play" + (curDev ? "?device_id=" + curDev : ""),{ method:"PUT" }); }
+        catch(e){ if(!curDev) throw e;
+          await api("/me/player",{ method:"PUT", body:JSON.stringify({ device_ids:[curDev], play:true }) }); }
+      }
+    }catch(e){ setP(!want); document.getElementById("hint").textContent = "Spotify non risponde: riprova tra un attimo."; }
   };
   document.getElementById("rv").onclick = () => {
     const show = ans.classList.contains("hidden");
