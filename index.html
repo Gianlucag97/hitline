@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#15131F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hitline</title>
+<style>
+  :root { --bg:#15131F; --pink:#FF4FA3; --muted:#8C88A6; --card:#211E30; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { min-height:100%; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:24px; text-align:center; gap:22px; }
+  h1 { margin:0; font-size:34px; letter-spacing:2px; color:var(--pink); }
+  p { margin:0; color:var(--muted); line-height:1.45; max-width:340px; }
+  .big { color:#fff; font-size:20px; font-weight:600; }
+  button { font:inherit; font-size:18px; font-weight:600; border:0; border-radius:999px;
+    padding:16px 28px; min-width:240px; cursor:pointer; color:#fff; background:var(--pink); }
+  button.ghost { background:var(--card); color:#fff; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .row button { min-width:120px; }
+  .disc { width:180px; height:180px; border-radius:50%;
+    background:radial-gradient(circle,#15131F 0 14%,var(--pink) 15% 18%,#2b2740 19% 100%);
+    box-shadow:0 0 60px rgba(255,79,163,.35); }
+  .spin { animation:spin 2.4s linear infinite; }
+  .paused { animation-play-state:paused; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  video { width:100%; max-width:380px; border-radius:18px; background:#000; }
+  .num { font-size:13px; color:var(--muted); }
+  .reveal { background:var(--card); border-radius:18px; padding:18px 22px; min-width:260px; }
+  .reveal .y { font-size:44px; font-weight:800; }
+  .hidden { display:none !important; }
+  table { border-collapse:collapse; font-size:13px; text-align:left; width:100%; max-width:720px; }
+  td,th { padding:6px 8px; border-bottom:1px solid #2b2740; vertical-align:top; }
+  .ok { color:#2BB673; } .bad { color:#E8505B; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="songs.js"></script>
+<script>
+const CLIENT_ID = "c2aaf32317314dc28660d80e9a1977e4";
+const REDIRECT = location.origin + location.pathname;
+const SCOPES = "user-read-playback-state user-modify-playback-state";
+const $app = document.getElementById("app");
+const byNum = Object.fromEntries(SONGS.map(s => [s.c, s]));
+
+/* ---------- archivio locale (sicuro) ---------- */
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem("hl_"+k)); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem("hl_"+k, JSON.stringify(v)); } catch(e){} },
+  del(k){ try { localStorage.removeItem("hl_"+k); } catch(e){} }
+};
+
+/* ---------- accesso Spotify (PKCE, senza segreti) ---------- */
+function rnd(n){ const a=new Uint8Array(n); crypto.getRandomValues(a);
+  return Array.from(a,b=>"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[b%62]).join(""); }
+async function sha256b64(s){ const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
+  return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+
+async function login(){
+  const v = rnd(64); store.set("verifier", v);
+  const p = new URLSearchParams({ client_id:CLIENT_ID, response_type:"code", redirect_uri:REDIRECT,
+    scope:SCOPES, code_challenge_method:"S256", code_challenge:await sha256b64(v) });
+  location.href = "https://accounts.spotify.com/authorize?" + p;
+}
+async function tokenRequest(body){
+  const r = await fetch("https://accounts.spotify.com/api/token",{ method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({ client_id:CLIENT_ID, ...body }) });
+  if(!r.ok) throw new Error("token "+r.status);
+  const j = await r.json();
+  store.set("tok", { access:j.access_token, refresh:j.refresh_token || store.get("tok")?.refresh,
+    exp: Date.now() + (j.expires_in-60)*1000 });
+}
+async function accessToken(){
+  const t = store.get("tok"); if(!t) return null;
+  if(Date.now() < t.exp) return t.access;
+  try { await tokenRequest({ grant_type:"refresh_token", refresh_token:t.refresh }); return store.get("tok").access; }
+  catch(e){ store.del("tok"); return null; }
+}
+async function api(path, opt={}){
+  const tok = await accessToken(); if(!tok) throw new Error("login");
+  for(let i=0;i<3;i++){
+    const r = await fetch("https://api.spotify.com/v1"+path,{ ...opt,
+      headers:{ Authorization:"Bearer "+tok, "Content-Type":"application/json" } });
+    if(r.status===429){ const w=+(r.headers.get("Retry-After")||2); await new Promise(x=>setTimeout(x,Math.min(w,10)*1000)); continue; }
+    if(r.status===204) return null;
+    if(r.status===401){ store.del("tok"); throw new Error("login"); }
+    const txt = await r.text(); const j = txt ? JSON.parse(txt) : null;
+    if(!r.ok){ const e=new Error(j?.error?.reason || j?.error?.message || ("HTTP "+r.status)); e.status=r.status; throw e; }
+    return j;
+  }
+  throw new Error("Spotify è occupato, riprova tra poco");
+}
+
+/* ---------- trovare il brano giusto ---------- */
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
+  .replace(/\(.*?\)|\[.*?\]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+const BAD = /\b(live|karaoke|instrumental|cover|remix|rerecorded|re recorded|acoustic|demo|sped up|slowed|version)\b/;
+async function resolve(song){
+  if(song.id) return song.id;
+  const cache = store.get("ids") || {};
+  if(cache[song.c]) return cache[song.c];
+  const mainArtist = song.a.split(/ feat\. | & /)[0];
+  const queries = [`track:"${song.t.replace(/"/g,"")}" artist:"${mainArtist}"`, `${mainArtist} ${song.t}`];
+  let best=null, bestScore=-1;
+  for(const q of queries){
+    const j = await api("/search?type=track&limit=10&q="+encodeURIComponent(q));
+    for(const t of (j?.tracks?.items||[])){
+      const name = norm(t.name), want = norm(song.t);
+      const artists = t.artists.map(a=>norm(a.name)).join(" ");
+      let s = 0;
+      if(name===want) s+=50; else if(name.startsWith(want)||want.startsWith(name)) s+=30; else if(name.includes(want)) s+=15; else continue;
+      if(artists.includes(norm(mainArtist))) s+=40; else continue;
+      if(BAD.test(t.name.toLowerCase()) && !BAD.test(song.t.toLowerCase())) s-=35;
+      const yr = parseInt((t.album?.release_date||"").slice(0,4));
+      if(yr && yr===song.y) s+=15; else if(yr && Math.abs(yr-song.y)<=1) s+=8;
+      if(t.album?.album_type==="compilation") s-=5;
+      if(s>bestScore){ bestScore=s; best=t; }
+    }
+    if(bestScore>=90) break;
+  }
+  if(!best) throw new Error("Canzone non trovata su Spotify");
+  cache[song.c]=best.id; store.set("ids",cache);
+  return best.id;
+}
+
+/* ---------- telefono su cui suonare ---------- */
+async function pickDevice(){
+  const j = await api("/me/player/devices");
+  const d = j?.devices || [];
+  return d.find(x=>x.is_active) || d.find(x=>x.type==="Smartphone") || d[0] || null;
+}
+
+/* ---------- schermate ---------- */
+function screen(html){ $app.innerHTML = html; }
+function home(msg){
+  screen(`<h1>HITLINE</h1>
+    <p class="big">Pronto a giocare</p>
+    ${msg?`<p>${msg}</p>`:`<p>Inquadra il QR di una carta con il pulsante qui sotto, oppure con la fotocamera del telefono.</p>`}
+    <button id="scan">📷 Scansiona una carta</button>`);
+  document.getElementById("scan").onclick = startScanner;
+}
+function needLogin(){
+  screen(`<h1>HITLINE</h1><p class="big">Collega Spotify</p>
+    <p>Serve solo la prima volta. Usa il tuo account Spotify Premium.</p>
+    <button id="lg">Accedi con Spotify</button>`);
+  document.getElementById("lg").onclick = login;
+}
+function noDevice(num){
+  screen(`<h1>HITLINE</h1><p class="big">Spotify non è pronto</p>
+    <p>Apri l'app Spotify su questo telefono, fai partire una canzone qualsiasi per un secondo, poi torna qui.</p>
+    <button id="open">Apri Spotify</button>
+    <button class="ghost" id="retry">Riprova</button>`);
+  document.getElementById("open").onclick = () => { location.href = "spotify:"; };
+  document.getElementById("retry").onclick = () => playCard(num);
+}
+
+let paused = false;
+async function playCard(num){
+  const song = byNum[num];
+  if(!song){ home(`La carta n. ${num} non è in questo mazzo.`); return; }
+  screen(`<div class="disc spin"></div><p class="big">Preparo la canzone…</p>`);
+  try{
+    const id = await resolve(song);
+    const dev = await pickDevice();
+    if(!dev){ noDevice(num); return; }
+    await api(`/me/player/play?device_id=${dev.id}`,{ method:"PUT",
+      body:JSON.stringify({ uris:["spotify:track:"+id], position_ms:0 }) });
+    paused = false;
+    playing(song);
+  }catch(e){
+    if(e.message==="login"){ store.set("pending", num); needLogin(); return; }
+    if(e.status===404){ noDevice(num); return; }
+    if(e.status===403){ home("Spotify ha rifiutato la riproduzione: serve un account Premium."); return; }
+    home("Errore: "+e.message);
+  }
+}
+function playing(song){
+  screen(`<div class="disc spin" id="disc"></div>
+    <p class="big">In riproduzione 🎵</p>
+    <p>In che anno è uscita? Mettila nella tua linea del tempo!</p>
+    <div class="row">
+      <button class="ghost" id="pp">⏸ Pausa</button>
+      <button class="ghost" id="rv">Rivela</button>
+    </div>
+    <div class="reveal hidden" id="ans"><div class="y">${song.y}</div><div>${esc(song.a)}</div><div><i>${esc(song.t)}</i></div></div>
+    <button id="scan">📷 Prossima carta</button>
+    <div class="num">Carta n. ${String(song.c).padStart(3,"0")}</div>`);
+  document.getElementById("pp").onclick = async () => {
+    try{
+      await api(paused ? "/me/player/play" : "/me/player/pause",{ method:"PUT" });
+      paused = !paused;
+      document.getElementById("pp").textContent = paused ? "▶ Riprendi" : "⏸ Pausa";
+      document.getElementById("disc").classList.toggle("paused", paused);
+    }catch(e){}
+  };
+  document.getElementById("rv").onclick = () => document.getElementById("ans").classList.toggle("hidden");
+  document.getElementById("scan").onclick = startScanner;
+}
+const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- scanner QR dentro l'app ---------- */
+let stream=null;
+async function startScanner(){
+  screen(`<p class="big">Inquadra il QR della carta</p>
+    <video id="v" playsinline muted></video>
+    <button class="ghost" id="stop">Annulla</button>`);
+  const v = document.getElementById("v");
+  document.getElementById("stop").onclick = () => { stopScanner(); home(); };
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:"environment" } });
+  }catch(e){ home("Non riesco ad accedere alla fotocamera. Puoi inquadrare la carta con la fotocamera del telefono."); return; }
+  v.srcObject = stream; await v.play();
+  const c = document.createElement("canvas"), ctx = c.getContext("2d",{ willReadFrequently:true });
+  const tick = () => {
+    if(!stream) return;
+    if(v.readyState >= 2){
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      ctx.drawImage(v,0,0);
+      const q = jsQR(ctx.getImageData(0,0,c.width,c.height).data, c.width, c.height);
+      if(q){ const n = cardFrom(q.data); if(n){ stopScanner(); history.replaceState(null,"",REDIRECT+"?c="+n); playCard(n); return; } }
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+function stopScanner(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } }
+function cardFrom(text){
+  try{ const u = new URL(text); const c = parseInt(u.searchParams.get("c")); return c>0 ? c : null; }
+  catch(e){ return null; }
+}
+
+/* ---------- pagina di controllo del mazzo (?controlla) ---------- */
+async function checkDeck(){
+  screen(`<h1>Controllo mazzo</h1><p>Cerco ogni canzone su Spotify…</p><table id="t"><tr><th>N.</th><th>Carta</th><th>Spotify</th></tr></table>`);
+  const t = document.getElementById("t");
+  for(const s of SONGS){
+    const tr = document.createElement("tr");
+    try{
+      const id = await resolve(s);
+      const tr2 = await api("/tracks/"+id);
+      const ok = norm(tr2.name).includes(norm(s.t)) || norm(s.t).includes(norm(tr2.name));
+      tr.innerHTML = `<td>${s.c}</td><td>${esc(s.a)} – ${esc(s.t)} (${s.y})</td>
+        <td class="${ok?"ok":"bad"}">${esc(tr2.artists.map(a=>a.name).join(", "))} – ${esc(tr2.name)}<br><span class="num">${esc(tr2.album.name)} · ${tr2.album.release_date} · ${id}</span></td>`;
+    }catch(e){
+      if(e.message==="login"){ store.set("pending","check"); needLogin(); return; }
+      tr.innerHTML = `<td>${s.c}</td><td>${esc(s.a)} – ${esc(s.t)}</td><td class="bad">${esc(e.message)}</td>`;
+    }
+    t.appendChild(tr);
+    await new Promise(r=>setTimeout(r,250));
+  }
+}
+
+/* ---------- avvio ---------- */
+(async function(){
+  const q = new URLSearchParams(location.search);
+  if(q.get("code")){
+    try{ await tokenRequest({ grant_type:"authorization_code", code:q.get("code"),
+      redirect_uri:REDIRECT, code_verifier:store.get("verifier") }); }
+    catch(e){ history.replaceState(null,"",REDIRECT); needLogin(); return; }
+    const pend = store.get("pending"); store.del("pending");
+    if(pend==="check"){ history.replaceState(null,"",REDIRECT+"?controlla"); checkDeck(); return; }
+    if(pend){ history.replaceState(null,"",REDIRECT+"?c="+pend); playCard(pend); return; }
+    history.replaceState(null,"",REDIRECT); home(); return;
+  }
+  if(q.get("error")){ history.replaceState(null,"",REDIRECT); needLogin(); return; }
+  if(q.has("controlla")){ checkDeck(); return; }
+  const c = parseInt(q.get("c"));
+  if(!store.get("tok")){ if(c) store.set("pending", c); needLogin(); return; }
+  if(c) playCard(c); else home();
+})();
+</script>
+</body>
+</html>
