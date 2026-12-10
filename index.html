@@ -133,7 +133,7 @@ const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
 const BAD = /\b(live|karaoke|instrumental|cover|remix|rerecorded|re recorded|acoustic|demo|sped up|slowed|version)\b/;
 async function resolve(song){
   if(song.id) return { id:song.id };
-  const cache = store.get("ids") || {};
+  const cache = store.get("ids2") || {};
   if(cache[song.c]) return typeof cache[song.c]==="string" ? { id:cache[song.c] } : cache[song.c];
   const mainArtist = song.a.split(/ feat\. | & /)[0];
   const queries = [`track:"${song.t.replace(/"/g,"")}" artist:"${mainArtist}"`, `${mainArtist} ${song.t}`];
@@ -157,7 +157,7 @@ async function resolve(song){
   if(!best) throw new Error("Canzone non trovata su Spotify");
   const imgs = best.album?.images || [];
   const img = (imgs.find(i=>i.width>=250&&i.width<=400) || imgs[0] || {}).url || null;
-  cache[song.c] = { id:best.id, img }; store.set("ids",cache);
+  cache[song.c] = { id:best.id, img }; store.set("ids2",cache);
   return cache[song.c];
 }
 
@@ -202,7 +202,7 @@ async function playCard(num){
     const r = await resolve(song); const id = r.id;
     if(!r.img){ try{ const tk = await api("/tracks/"+id); const im = tk.album?.images||[];
       r.img = (im.find(i=>i.width>=250&&i.width<=400)||im[0]||{}).url||null;
-      const cache = store.get("ids")||{}; cache[song.c]=r; store.set("ids",cache); }catch(e){} }
+      const cache = store.get("ids2")||{}; cache[song.c]=r; store.set("ids2",cache); }catch(e){} }
     if(r.img){ const pre = new Image(); pre.src = r.img; }
     const dev = await pickDevice();
     if(!dev){ noDevice(num); return; }
