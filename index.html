@@ -227,7 +227,7 @@ function playing(song, r){
     <div class="reveal hidden" id="ans" style="--dec:${col}">
       ${r?.img?`<img src="${esc(r.img)}" alt="Copertina">`:""}
       <div class="info"><div class="a">${esc(song.a)}</div><div class="y">${song.y}</div><div class="t">${esc(song.t)}</div>
-      <a class="sp" href="https://open.spotify.com/track/${r?.id||""}">Ascolta su Spotify</a></div>
+      ${r?.id?`<a class="sp" href="spotify:track:${r.id}">Apri in Spotify</a>`:""}</div>
     </div>
     <div class="row">
       <button class="ghost" id="pp">⏸ Pausa</button>
@@ -265,6 +265,7 @@ const esc = s => s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':
 /* ---------- scanner QR dentro l'app ---------- */
 let stream=null;
 async function startScanner(){
+  if(document.getElementById("pp") && !paused){ paused = true; api("/me/player/pause",{ method:"PUT" }).catch(()=>{}); }
   screen(`<h1 class="logo" style="font-size:28px">HITLINE</h1><p class="big">Inquadra il QR della carta</p>
     <video id="v" playsinline muted></video>
     <button class="ghost" id="stop">Annulla</button>`);
