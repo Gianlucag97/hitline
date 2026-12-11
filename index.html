@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#07060D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hitline">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hitline</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -58,6 +63,7 @@
   p { margin:0; color:var(--muted); line-height:1.5; max-width:320px; font-size:15px; }
   .big { color:#fff; font-size:21px; font-weight:700; letter-spacing:.2px; }
   .stats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .chip.inst { cursor:pointer; color:#fff; border-color:rgba(255,79,163,.55); background:linear-gradient(135deg,rgba(255,79,163,.25),rgba(155,92,255,.25)); }
   .chip { font-size:12px; padding:7px 12px; border-radius:999px; background:rgba(255,255,255,.07); border:1px solid var(--line);
     color:#DCD8F5; backdrop-filter:blur(8px); }
 
@@ -299,9 +305,10 @@ function home(msg){
     <div class="stage" style="width:220px;height:220px"><div class="vinyl spin" style="width:180px;height:180px;animation-duration:6s"></div></div>
     ${msg?`<p>${msg}</p>`:""}
     <button id="scan" class="cta pulse">${SCAN_ICON}Scansiona una carta</button>
-    <div class="stats"><span class="chip">🎵 ${SONGS.length} canzoni</span><span class="chip">📅 ${YMIN}–${YMAX}</span></div>`);
+    <div class="stats"><span class="chip">🎵 ${SONGS.length} canzoni</span><span class="chip">📅 ${YMIN}–${YMAX}</span>${installEvt?`<span class="chip inst" id="inst">📲 Installa l'app</span>`:""}</div>`);
   typer(document.getElementById("ty"));
   document.getElementById("scan").onclick = startScanner;
+  const ib=document.getElementById("inst"); if(ib) ib.onclick = installApp;
 }
 function needLogin(){
   baseTheme();
@@ -551,6 +558,16 @@ async function checkDeck(){
   if(!store.get("tok")){ if(c) store.set("pending", c); needLogin(); return; }
   if(c) playCard(c); else home();
 })();
+/* app installabile */
+var installEvt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e;
+  const st=document.querySelector(".stats"); if(st && document.getElementById("scan") && !document.getElementById("inst")){
+    st.insertAdjacentHTML("beforeend",`<span class="chip inst" id="inst">📲 Installa l'app</span>`);
+    document.getElementById("inst").onclick = installApp; } });
+addEventListener("appinstalled", () => { installEvt = null; document.getElementById("inst")?.remove(); });
+async function installApp(){ if(!installEvt) return; installEvt.prompt(); try{ await installEvt.userChoice; }catch(e){}
+  installEvt = null; document.getElementById("inst")?.remove(); }
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
